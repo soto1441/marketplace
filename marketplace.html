@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>마켓플레이스</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #ffffff; --bg2: #f7f7f5; --bg3: #f0efe9;
+  --text: #1a1a18; --text2: #6b6b66; --text3: #9e9e98;
+  --border: #e4e4dc; --border2: #c8c8c0;
+  --green: #1D9E75; --green-dark: #0F6E56; --green-bg: #E1F5EE;
+  --red: #A32D2D; --red-bg: #FCEBEB; --amber: #854F0B;
+}
+body { font-family: -apple-system, 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; background: var(--bg3); color: var(--text); min-height: 100vh; }
+.nav { position: sticky; top: 0; z-index: 50; background: var(--bg); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; height: 58px; }
+.logo { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+.logo em { color: var(--green); font-style: normal; }
+.tabs { background: var(--bg); border-bottom: 1px solid var(--border); display: flex; padding: 0 24px; }
+.tab { padding: 13px 16px 12px; font-size: 14px; color: var(--text2); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .15s; user-select: none; }
+.tab.on { color: var(--green); border-bottom-color: var(--green); font-weight: 700; }
+.btn { display: inline-flex; align-items: center; gap: 5px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border2); background: transparent; color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; transition: background .15s; }
+.btn:hover { background: var(--bg2); }
+.btn-g { background: var(--green); color: #fff; border-color: var(--green); font-weight: 700; }
+.btn-g:hover { background: var(--green-dark); }
+.btn-g:disabled { background: #9FE1CB; cursor: not-allowed; }
+.page { display: none; max-width: 960px; margin: 0 auto; padding: 28px 20px; }
+.page.on { display: block; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.card { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; transition: border-color .15s, transform .1s; }
+.card:hover { border-color: var(--border2); transform: translateY(-2px); }
+.card-img { height: 136px; background: var(--bg2); display: flex; align-items: center; justify-content: center; font-size: 52px; position: relative; }
+.sold-ov { position: absolute; inset: 0; background: rgba(0,0,0,0.38); display: flex; align-items: center; justify-content: center; }
+.sold-pill { background: #fff; color: var(--red); font-size: 12px; font-weight: 800; padding: 5px 14px; border-radius: 20px; letter-spacing: .5px; }
+.card-body { padding: 12px 14px; }
+.card-name { font-size: 13px; font-weight: 700; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-seller { font-size: 11px; color: var(--text3); margin-bottom: 10px; }
+.card-bottom { display: flex; align-items: center; justify-content: space-between; }
+.card-price { font-size: 15px; font-weight: 800; }
+.buy-btn { padding: 5px 12px; font-size: 12px; font-weight: 600; border-radius: 8px; border: 1px solid var(--border2); background: transparent; color: var(--text); cursor: pointer; font-family: inherit; transition: background .15s, color .15s; }
+.buy-btn:hover:not(:disabled) { background: var(--green-bg); border-color: var(--green); color: var(--green-dark); }
+.buy-btn:disabled { opacity: .35; cursor: not-allowed; }
+.card-stock { margin-top: 6px; font-size: 11px; color: var(--text3); }
+.card-stock.low { color: var(--amber); }
+.card-stock.out { color: var(--red); }
+.skel { background: linear-gradient(90deg, var(--bg2) 25%, var(--border) 50%, var(--bg2) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 8px; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.empty { text-align: center; padding: 64px 20px; color: var(--text3); }
+.empty-icon { font-size: 44px; margin-bottom: 12px; }
+.empty p { font-size: 14px; margin-bottom: 18px; line-height: 1.7; }
+.sec-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.sec-title { font-size: 16px; font-weight: 700; }
+.badge { font-size: 12px; padding: 3px 10px; border-radius: 20px; background: var(--bg2); color: var(--text2); border: 1px solid var(--border); }
+.form-wrap { max-width: 520px; margin: 0 auto; background: var(--bg); border: 1px solid var(--border); border-radius: 16px; padding: 28px; }
+.form-title { font-size: 17px; font-weight: 800; margin-bottom: 22px; }
+.fg { margin-bottom: 16px; }
+.lbl { display: block; font-size: 13px; color: var(--text2); margin-bottom: 6px; font-weight: 500; }
+.req { color: var(--green); }
+.inp { width: 100%; padding: 10px 12px; border: 1px solid var(--border2); border-radius: 8px; background: var(--bg); color: var(--text); font-size: 14px; font-family: inherit; transition: border-color .15s, box-shadow .15s; }
+.inp:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(29,158,117,.12); }
+textarea.inp { resize: vertical; min-height: 80px; line-height: 1.5; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.emoji-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 5px; }
+.eb { width: 40px; height: 40px; border-radius: 8px; font-size: 20px; border: 1px solid var(--border); background: var(--bg2); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all .1s; }
+.eb.on { border-color: var(--green); background: var(--green-bg); outline: 2px solid var(--green); outline-offset: -1px; }
+.errmsg { font-size: 13px; color: var(--red); background: var(--red-bg); border-radius: 8px; padding: 9px 12px; margin-bottom: 12px; }
+.submit-btn { width: 100%; padding: 13px; border-radius: 8px; border: none; background: var(--green); color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; font-family: inherit; transition: background .15s; margin-top: 4px; }
+.submit-btn:hover { background: var(--green-dark); }
+.submit-btn:disabled { background: #9FE1CB; cursor: not-allowed; }
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.44); display: flex; align-items: center; justify-content: center; z-index: 200; opacity: 0; pointer-events: none; transition: opacity .15s; padding: 20px; }
+.modal-bg.on { opacity: 1; pointer-events: all; }
+.modal { background: var(--bg); border-radius: 18px; padding: 28px 24px; width: 100%; max-width: 320px; text-align: center; box-shadow: 0 8px 48px rgba(0,0,0,.16); }
+.modal-emoji { font-size: 46px; margin-bottom: 10px; }
+.modal-name { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+.modal-price { font-size: 22px; font-weight: 800; color: var(--green); margin-bottom: 6px; }
+.modal-meta { font-size: 13px; color: var(--text2); margin-bottom: 22px; }
+.modal-btns { display: flex; gap: 8px; }
+.modal-btns .btn { flex: 1; justify-content: center; }
+.toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(8px); background: var(--text); color: var(--bg); padding: 11px 22px; border-radius: 12px; font-size: 14px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 300; white-space: nowrap; }
+.toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+.spin { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: sp .7s linear infinite; vertical-align: -2px; margin-right: 5px; }
+@keyframes sp { to { transform: rotate(360deg); } }
+@media (max-width: 540px) {
+  .nav { padding: 0 14px; } .tabs { padding: 0 14px; }
+  .page { padding: 16px 12px; }
+  .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="logo"><em>마켓</em>플레이스</div>
+  <div style="display:flex;gap:8px">
+    <button class="btn" onclick="loadItems()">🔄</button>
+    <button class="btn btn-g" onclick="showTab('sell')">+ 판매 등록</button>
+  </div>
+</nav>
+
+<div class="tabs">
+  <div class="tab on" data-tab="browse" onclick="showTab('browse')">전체 상품</div>
+  <div class="tab" data-tab="sell" onclick="showTab('sell')">판매 등록</div>
+</div>
+
+<div id="p-browse" class="page on">
+  <div class="sec-hdr">
+    <span class="sec-title">등록된 상품</span>
+    <span class="badge" id="cnt">-</span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div id="empty" class="empty" style="display:none">
+    <div class="empty-icon">🛍️</div>
+    <p>아직 등록된 상품이 없어요.<br>첫 번째 판매자가 되어보세요!</p>
+    <button class="btn btn-g" onclick="showTab('sell')">+ 판매 등록하기</button>
+  </div>
+</div>
+
+<div id="p-sell" class="page">
+  <div class="form-wrap">
+    <div class="form-title">상품 등록하기</div>
+    <div class="fg">
+      <label class="lbl">상품 이름 <span class="req">*</span></label>
+      <input class="inp" id="f-name" placeholder="예: 거의 새 제품 에어팟">
+    </div>
+    <div class="fg">
+      <label class="lbl">상품 설명</label>
+      <textarea class="inp" id="f-desc" placeholder="상품 상태, 특이사항 등을 입력해주세요"></textarea>
+    </div>
+    <div class="fg">
+      <label class="lbl">이미지 선택</label>
+      <div class="emoji-grid" id="emoji-grid">
+        <button class="eb on" data-e="📦">📦</button><button class="eb" data-e="👟">👟</button>
+        <button class="eb" data-e="📱">📱</button><button class="eb" data-e="🎮">🎮</button>
+        <button class="eb" data-e="👗">👗</button><button class="eb" data-e="🎒">🎒</button>
+        <button class="eb" data-e="💻">💻</button><button class="eb" data-e="🏠">🏠</button>
+        <button class="eb" data-e="🍳">🍳</button><button class="eb" data-e="📚">📚</button>
+        <button class="eb" data-e="🧸">🧸</button><button class="eb" data-e="🎨">🎨</button>
+        <button class="eb" data-e="🚲">🚲</button><button class="eb" data-e="⌚">⌚</button>
+        <button class="eb" data-e="🎵">🎵</button><button class="eb" data-e="🌿">🌿</button>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="fg">
+        <label class="lbl">가격 (원) <span class="req">*</span></label>
+        <input class="inp" id="f-price" type="number" placeholder="50000" min="0">
+      </div>
+      <div class="fg">
+        <label class="lbl">재고 수량 <span class="req">*</span></label>
+        <input class="inp" id="f-stock" type="number" placeholder="1" min="1">
+      </div>
+    </div>
+    <div class="fg">
+      <label class="lbl">판매자 이름 <span class="req">*</span></label>
+      <input class="inp" id="f-seller" placeholder="닉네임 또는 이름">
+    </div>
+    <div id="f-err" class="errmsg" style="display:none"></div>
+    <button class="submit-btn" id="sbtn" onclick="doRegister()">📤 상품 등록하기</button>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-emoji" id="m-emoji"></div>
+    <div class="modal-name" id="m-name"></div>
+    <div class="modal-price" id="m-price"></div>
+    <div class="modal-meta" id="m-meta"></div>
+    <div class="modal-btns">
+      <button class="btn" onclick="closeModal()">취소</button>
+      <button class="btn btn-g" id="cbtn" onclick="doBuy()">구매하기</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://pxlomaiphfaudrlsszbu.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4bG9tYWlwaGZhdWRybHNzemJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkyOTU3NzAsImV4cCI6MjA5NDg3MTc3MH0.qJrHfcpOhNS_1E7SERhGBHY3HrK1_NILeYgmTvK33SM';
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let selectedEmoji = '📦';
+let buyTargetId = null;
+
+document.getElementById('emoji-grid').addEventListener('click', e => {
+  const b = e.target.closest('.eb');
+  if (!b) return;
+  document.querySelectorAll('.eb').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  selectedEmoji = b.dataset.e;
+});
+
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === name));
+  document.getElementById('p-browse').classList.toggle('on', name === 'browse');
+  document.getElementById('p-sell').classList.toggle('on', name === 'sell');
+  if (name === 'browse') loadItems();
+}
+
+function fmt(n) { return Number(n).toLocaleString('ko-KR') + '원'; }
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('on');
+  setTimeout(() => el.classList.remove('on'), 2600);
+}
+
+function showErr(msg) {
+  const el = document.getElementById('f-err');
+  el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
+}
+
+async function loadItems() {
+  document.getElementById('cnt').textContent = '불러오는 중...';
+  document.getElementById('empty').style.display = 'none';
+  document.getElementById('grid').innerHTML = Array(6).fill(`
+    <div class="card">
+      <div class="card-img skel" style="font-size:0"></div>
+      <div class="card-body">
+        <div class="skel" style="height:13px;width:75%;margin-bottom:8px"></div>
+        <div class="skel" style="height:11px;width:45%;margin-bottom:14px"></div>
+        <div class="skel" style="height:20px;width:55%"></div>
+      </div>
+    </div>`).join('');
+
+  const { data, error } = await db.from('items').select('*').order('created_at', { ascending: false });
+
+  if (error) {
+    document.getElementById('grid').innerHTML = '';
+    document.getElementById('empty').style.display = 'block';
+    document.getElementById('empty').innerHTML = `<div class="empty-icon">⚠️</div><p style="color:var(--red)">데이터를 불러오지 못했어요.<br><small>${error.message}</small></p>`;
+    document.getElementById('cnt').textContent = '-';
+    return;
+  }
+
+  document.getElementById('cnt').textContent = (data?.length || 0) + '개';
+
+  if (!data || !data.length) {
+    document.getElementById('grid').innerHTML = '';
+    document.getElementById('empty').style.display = 'block';
+    return;
+  }
+
+  document.getElementById('grid').innerHTML = data.map(item => {
+    const out = item.stock <= 0;
+    const low = !out && item.stock <= 2;
+    return `<div class="card">
+      <div class="card-img">${item.emoji}${out ? `<div class="sold-ov"><span class="sold-pill">품절</span></div>` : ''}</div>
+      <div class="card-body">
+        <div class="card-name" title="${item.name}">${item.name}</div>
+        <div class="card-seller">by ${item.seller}</div>
+        <div class="card-bottom">
+          <span class="card-price">${fmt(item.price)}</span>
+          <button class="buy-btn" ${out ? 'disabled' : ''} onclick="openModal(${item.id})">${out ? '품절' : '구매'}</button>
+        </div>
+        <div class="card-stock ${out ? 'out' : low ? 'low' : ''}">${out ? '재고 없음' : low ? '⚡ 남은 ' + item.stock + '개' : '재고 ' + item.stock + '개'}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function openModal(id) {
+  const { data } = await db.from('items').select('*').eq('id', id).single();
+  if (!data || data.stock <= 0) { toast('이미 품절된 상품이에요.'); loadItems(); return; }
+  buyTargetId = id;
+  document.getElementById('m-emoji').textContent = data.emoji;
+  document.getElementById('m-name').textContent = data.name;
+  document.getElementById('m-price').textContent = fmt(data.price);
+  document.getElementById('m-meta').textContent = `판매자: ${data.seller} · 남은 재고 ${data.stock}개`;
+  document.getElementById('modal').classList.add('on');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('on');
+  buyTargetId = null;
+}
+
+async function doBuy() {
+  if (!buyTargetId) return;
+  const btn = document.getElementById('cbtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>처리 중...';
+  const { data: item } = await db.from('items').select('*').eq('id', buyTargetId).single();
+  if (!item || item.stock <= 0) {
+    toast('이미 품절된 상품이에요.');
+    closeModal(); loadItems();
+  } else {
+    const { error } = await db.from('items').update({ stock: item.stock - 1, sold: (item.sold || 0) + 1 }).eq('id', buyTargetId);
+    if (error) toast('오류가 발생했어요.');
+    else { toast('🎉 ' + item.name + ' 구매 완료!'); closeModal(); loadItems(); }
+  }
+  btn.disabled = false;
+  btn.textContent = '구매하기';
+}
+
+async function doRegister() {
+  showErr('');
+  const name = document.getElementById('f-name').value.trim();
+  const desc = document.getElementById('f-desc').value.trim();
+  const price = parseInt(document.getElementById('f-price').value);
+  const stock = parseInt(document.getElementById('f-stock').value);
+  const seller = document.getElementById('f-seller').value.trim();
+  if (!name) return showErr('상품 이름을 입력해주세요.');
+  if (!price || price <= 0) return showErr('가격을 올바르게 입력해주세요.');
+  if (!stock || stock < 1) return showErr('재고 수량을 입력해주세요.');
+  if (!seller) return showErr('판매자 이름을 입력해주세요.');
+
+  const btn = document.getElementById('sbtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>등록 중...';
+
+  const { error } = await db.from('items').insert([{
+    name, description: desc, emoji: selectedEmoji, price, stock, seller, sold: 0
+  }]);
+
+  if (error) {
+    showErr('등록 실패: ' + error.message);
+  } else {
+    ['f-name','f-desc','f-price','f-stock','f-seller'].forEach(id => document.getElementById(id).value = '');
+    selectedEmoji = '📦';
+    document.querySelectorAll('.eb').forEach(b => b.classList.toggle('on', b.dataset.e === '📦'));
+    toast('✅ 상품이 등록되었습니다!');
+    showTab('browse');
+  }
+  btn.disabled = false;
+  btn.innerHTML = '📤 상품 등록하기';
+}
+
+db.channel('items').on('postgres_changes', { event: '*', schema: 'public', table: 'items' }, () => {
+  if (document.getElementById('p-browse').classList.contains('on')) loadItems();
+}).subscribe();
+
+loadItems();
+</script>
+</body>
+</html>
